@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Strava App</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap');
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    ::-webkit-scrollbar { width: 0; }
+
+    body {
+      min-height: 100vh;
+      background: #0d0d1a;
+      font-family: 'DM Sans', 'Segoe UI', sans-serif;
+      color: #fff;
+      opacity: 0;
+      transition: opacity 0.4s ease;
+    }
+    body.loaded { opacity: 1; }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Header */
+    #top-header {
+      background: linear-gradient(180deg, #0d0d1a 0%, transparent 100%);
+      padding: 20px 20px 0;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+    #top-header .inner {
+      max-width: 480px;
+      margin: 0 auto;
+    }
+    .header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 16px;
+    }
+    .welcome-label {
+      font-size: 11px;
+      color: rgba(255,255,255,0.4);
+      letter-spacing: 2px;
+      font-family: monospace;
+    }
+    .welcome-name {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+    }
+    .avatar {
+      width: 44px; height: 44px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #FF6B35, #ff9a6c);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px; font-weight: 800;
+      box-shadow: 0 0 20px rgba(255,107,53,0.4);
+      cursor: default;
+    }
+
+    /* Tab Bar */
+    .tab-bar {
+      display: flex;
+      gap: 4px;
+      background: rgba(255,255,255,0.04);
+      border-radius: 14px;
+      padding: 4px;
+    }
+    .tab-btn {
+      flex: 1;
+      padding: 8px 4px;
+      background: transparent;
+      border: none;
+      border-radius: 10px;
+      color: rgba(255,255,255,0.4);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s;
+      font-family: inherit;
+    }
+    .tab-btn.active {
+      background: linear-gradient(135deg, #FF6B35, #e05520);
+      color: #fff;
+      box-shadow: 0 4px 12px rgba(255,107,53,0.4);
+    }
+    .tab-btn .tab-icon {
+      font-size: 16px;
+      margin-bottom: 2px;
+      display: block;
+    }
+
+    /* Content */
+    #content {
+      max-width: 480px;
+      margin: 0 auto;
+      padding: 16px 20px 100px;
+    }
+
+    /* Bottom nav glow */
+    .bottom-glow {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      background: linear-gradient(0deg, #0d0d1a 60%, transparent);
+      height: 80px;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    /* Activity Card */
+    .activity-card {
+      background: linear-gradient(145deg, #1a1a2e 0%, #16213e 100%);
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 20px;
+      padding: 24px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      position: relative;
+      overflow: hidden;
+      margin-bottom: 14px;
+    }
+    .activity-card:hover {
+      transform: translateY(-3px);
+      border-color: rgba(255,107,53,0.3);
+      box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+    }
+    .accent-line {
+      position: absolute; top: 0; left: 0; right: 0; height: 3px;
+      border-radius: 20px 20px 0 0;
+    }
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 16px;
+    }
+    .card-type-row {
+      display: flex; align-items: center; gap: 8px; margin-bottom: 4px;
+    }
+    .card-type-label {
+      font-size: 11px; font-weight: 700; letter-spacing: 2px;
+      text-transform: uppercase; font-family: monospace;
+    }
+    .card-name {
+      font-size: 18px; font-weight: 700; color: #fff; margin-bottom: 2px;
+    }
+    .card-date {
+      font-size: 12px; color: rgba(255,255,255,0.4);
+    }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .stat-box {
+      background: rgba(255,255,255,0.04);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .stat-label {
+      font-size: 10px; color: rgba(255,255,255,0.35);
+      letter-spacing: 1.5px; font-family: monospace; margin-bottom: 4px;
+    }
+    .stat-value {
+      font-size: 16px; font-weight: 800; color: #fff; letter-spacing: -0.5px;
+    }
+    .card-footer {
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .card-meta {
+      display: flex; gap: 16px;
+      font-size: 12px; color: rgba(255,255,255,0.4);
+    }
+    .card-actions { display: flex; gap: 12px; align-items: center; }
+    .kudo-btn {
+      border-radius: 20px; padding: 5px 12px;
+      font-size: 12px; cursor: pointer;
+      display: flex; align-items: center; gap: 5px;
+      transition: all 0.2s;
+      font-family: inherit;
+      font-weight: 600;
+    }
+    .kudo-btn.default {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.1);
+      color: rgba(255,255,255,0.5);
+    }
+    .kudo-btn.kudoed {
+      background: rgba(255,107,53,0.2);
+      border: 1px solid rgba(255,107,53,0.5);
+      color: #FF6B35;
+    }
+    .comments-count {
+      font-size: 12px; color: rgba(255,255,255,0.35);
+    }
+
+    /* Panel card */
+    .panel-card {
+      background: linear-gradient(145deg, #1a1a2e, #16213e);
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 20px;
+      padding: 24px;
+      margin-bottom: 14px;
+    }
+    .panel-label {
+      font-size: 11px; color: rgba(255,255,255,0.4);
+      letter-spacing: 2px; font-family: monospace;
+    }
+
+    /* Week Chart */
+    .week-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 20px;
+    }
+    .week-km { font-size: 24px; font-weight: 800; color: #fff; }
+    .week-change { font-size: 16px; font-weight: 700; color: #4ECDC4; }
+    .bars-row {
+      display: flex; align-items: flex-end; gap: 8px; height: 80px;
+    }
+    .bar-col {
+      flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px;
+    }
+    .bar {
+      width: 100%; border-radius: 6px; transition: height 0.5s ease;
+      min-height: 4px;
+    }
+    .bar-day {
+      font-size: 10px; font-family: monospace; color: rgba(255,255,255,0.4); font-weight: 500;
+    }
+    .bar-day.today { color: #FF6B35; font-weight: 800; }
+
+    /* Stats Panel */
+    .stats-2col {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px;
+    }
+    .stat-card {
+      background: linear-gradient(145deg, #1a1a2e, #16213e);
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 16px; padding: 18px;
+    }
+    .stat-icon { font-size: 20px; margin-bottom: 8px; }
+    .stat-card .label {
+      font-size: 11px; color: rgba(255,255,255,0.4);
+      letter-spacing: 1px; font-family: monospace; margin-bottom: 4px;
+    }
+    .stat-card .value {
+      font-size: 20px; font-weight: 800; color: #fff;
+    }
+    .stat-card .unit {
+      font-size: 12px; font-weight: 400; color: rgba(255,255,255,0.5);
+    }
+    .stat-trend {
+      font-size: 11px; color: #4ECDC4; margin-top: 4px; font-weight: 600;
+    }
+
+    /* Achievements */
+    .achievements-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px;
+    }
+    .badge-circle {
+      width: 52px; height: 52px; border-radius: 50%;
+      background: linear-gradient(135deg, rgba(255,107,53,0.2), rgba(167,139,250,0.2));
+      border: 1px solid rgba(255,255,255,0.12);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 24px; margin: 0 auto 6px;
+    }
+    .badge-label {
+      font-size: 9px; color: rgba(255,255,255,0.4);
+      text-align: center; line-height: 1.3;
+    }
+
+    /* Explore */
+    .fake-map {
+      background: linear-gradient(145deg, #1a2a1a, #0f2010);
+      border-radius: 20px; height: 200px; position: relative; overflow: hidden;
+      border: 1px solid rgba(78,205,196,0.2);
+      display: flex; align-items: center; justify-content: center;
+      margin-bottom: 14px;
+    }
+    .map-grid {
+      position: absolute; inset: 0;
+      background-image: radial-gradient(circle, rgba(78,205,196,0.06) 1px, transparent 1px);
+      background-size: 30px 30px;
+    }
+    .map-label {
+      background: rgba(0,0,0,0.7); border-radius: 10px; padding: 8px 16px;
+      font-size: 12px; color: rgba(255,255,255,0.6);
+      backdrop-filter: blur(4px); z-index: 1;
+    }
+    .segment-card {
+      background: linear-gradient(145deg, #1a1a2e, #16213e);
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 16px; padding: 16px 20px;
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 14px;
+    }
+    .seg-name { font-size: 15px; font-weight: 700; margin-bottom: 4px; }
+    .seg-meta { font-size: 11px; color: rgba(255,255,255,0.4); }
+    .seg-rank { font-size: 20px; font-weight: 800; color: #FF6B35; }
+    .seg-total { font-size: 10px; color: rgba(255,255,255,0.3); }
+
+    /* Profile */
+    .profile-hero {
+      background: linear-gradient(135deg, #1a1a2e, #0f3460);
+      border-radius: 20px; padding: 28px; text-align: center;
+      border: 1px solid rgba(255,255,255,0.07);
+      position: relative; overflow: hidden;
+      margin-bottom: 14px;
+    }
+    .profile-glow {
+      position: absolute; top: -30px; right: -30px; width: 120px; height: 120px;
+      background: radial-gradient(circle, rgba(255,107,53,0.15), transparent);
+      border-radius: 50%;
+    }
+    .profile-avatar {
+      width: 72px; height: 72px; border-radius: 50%;
+      background: linear-gradient(135deg, #FF6B35, #ff9a6c);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 30px; font-weight: 800; margin: 0 auto 12px;
+      box-shadow: 0 0 30px rgba(255,107,53,0.5);
+    }
+    .profile-name { font-size: 22px; font-weight: 800; margin-bottom: 4px; }
+    .profile-sub { font-size: 12px; color: rgba(255,255,255,0.4); margin-bottom: 16px; }
+    .profile-stats-row {
+      display: flex; justify-content: center; gap: 32px;
+    }
+    .profile-stat-num { font-size: 20px; font-weight: 800; }
+    .profile-stat-label { font-size: 11px; color: rgba(255,255,255,0.4); }
+    .pr-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+    }
+    .pr-label { font-size: 14px; font-weight: 600; }
+    .pr-date { font-size: 11px; color: rgba(255,255,255,0.35); }
+    .pr-value { font-size: 18px; font-weight: 800; color: #FF6B35; }
+
+    /* Modal */
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.85);
+      z-index: 100; display: flex; align-items: center; justify-content: center;
+      backdrop-filter: blur(8px); padding: 20px;
+    }
+    .modal-box {
+      background: linear-gradient(145deg, #1a1a2e, #0f3460);
+      border-radius: 24px; padding: 32px; max-width: 480px; width: 100%;
+      border: 1px solid rgba(255,255,255,0.1);
+      max-height: 90vh; overflow-y: auto;
+    }
+    .modal-header {
+      display: flex; justify-content: space-between; align-items: flex-start;
+      margin-bottom: 24px;
+    }
+    .modal-close {
+      background: rgba(255,255,255,0.08); border: none;
+      border-radius: 50%; width: 36px; height: 36px;
+      color: #fff; cursor: pointer; font-size: 18px;
+    }
+    .modal-map {
+      background: rgba(255,255,255,0.04); border-radius: 16px;
+      height: 120px; margin-bottom: 24px;
+      display: flex; align-items: center; justify-content: center;
+      border: 1px solid rgba(255,255,255,0.07);
+      position: relative; overflow: hidden;
+    }
+    .modal-stats-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr);
+      gap: 10px; margin-bottom: 20px;
+    }
+    .modal-stat-box {
+      background: rgba(255,255,255,0.05);
+      border-radius: 12px; padding: 12px 14px;
+    }
+    .modal-stat-label {
+      font-size: 9px; color: rgba(255,255,255,0.35);
+      letter-spacing: 1.5px; font-family: monospace; margin-bottom: 4px;
+    }
+    .modal-stat-value {
+      font-size: 18px; font-weight: 800; color: #fff;
+    }
+    .modal-stat-unit {
+      font-size: 10px; font-weight: 400; color: rgba(255,255,255,0.4); margin-left: 2px;
+    }
+    .splits-row {
+      display: flex; gap: 6px; flex-wrap: wrap;
+    }
+    .split-box {
+      border-radius: 8px; padding: 6px 10px; text-align: center;
+    }
+    .split-km-label { font-size: 9px; color: rgba(255,255,255,0.35); font-family: monospace; }
+    .split-value { font-size: 13px; font-weight: 700; color: #fff; font-family: monospace; }
+    .modal-footer {
+      display: flex; gap: 12px; padding-top: 16px;
+      border-top: 1px solid rgba(255,255,255,0.07);
+    }
+    .modal-kudos { flex: 1; text-align: center; }
+    .modal-kudos .num { font-size: 22px; font-weight: 800; color: #FF6B35; }
+    .modal-kudos .lbl { font-size: 11px; color: rgba(255,255,255,0.4); }
+    .modal-comments .num { font-size: 22px; font-weight: 800; color: #4ECDC4; }
+    .modal-comments .lbl { font-size: 11px; color: rgba(255,255,255,0.4); }
+
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    .section-label {
+      font-size: 11px; color: rgba(255,255,255,0.4);
+      letter-spacing: 2px; font-family: monospace; margin-bottom: 8px; padding-top: 8px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Header -->
+  <div id="top-header">
+    <div class="inner">
+      <div class="header-row">
+        <div>
+          <div class="welcome-label">WELCOME BACK</div>
+          <div class="welcome-name">Alex Rivera 🏅</div>
+        </div>
+        <div class="avatar">A</div>
+      </div>
+      <div class="tab-bar">
+        <button class="tab-btn active" data-tab="feed">
+          <span class="tab-icon">⚡</span>Feed
+        </button>
+        <button class="tab-btn" data-tab="stats">
+          <span class="tab-icon">📊</span>Stats
+        </button>
+        <button class="tab-btn" data-tab="explore">
+          <span class="tab-icon">🗺</span>Explore
+        </button>
+        <button class="tab-btn" data-tab="profile">
+          <span class="tab-icon">👤</span>You
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Content -->
+  <div id="content">
+
+    <!-- FEED TAB -->
+    <div class="tab-content active" id="tab-feed"></div>
+
+    <!-- STATS TAB -->
+    <div class="tab-content" id="tab-stats">
+      <div class="section-label">2026 YEAR TO DATE</div>
+      <div class="stats-2col" id="stats-panel"></div>
+      <div class="panel-card" id="week-chart"></div>
+      <div class="panel-card">
+        <div class="panel-label" style="margin-bottom:16px">ACHIEVEMENTS</div>
+        <div class="achievements-grid">
+          ${[
+            { emoji: "🥇", label: "PR Setter" },
+            { emoji: "🔥", label: "30 Day Streak" },
+            { emoji: "⛰", label: "Everest Club" },
+            { emoji: "🦅", label: "Early Bird" },
+            { emoji: "💯", label: "Century Ride" },
+            { emoji: "🌙", label: "Night Owl" },
+            { emoji: "⚡", label: "Speed Demon" },
+            { emoji: "🧊", label: "Winter Warrior" },
+          ].map(b => `<div style="text-align:center"><div class="badge-circle">${b.emoji}</div><div class="badge-label">${b.label}</div></div>`).join('')}
+        </div>
+      </div>
+    </div>
+
+    <!-- EXPLORE TAB -->
+    <div class="tab-content" id="tab-explore">
+      <div class="section-label">SEGMENTS NEARBY</div>
+      <div class="fake-map">
+        <div class="map-grid"></div>
+        <svg width="100%" height="100%" viewBox="0 0 400 200" style="position:absolute">
+          <path d="M20,100 Q80,40 160,100 Q240,160 320,80 Q370,40 390,90" fill="none" stroke="#4ECDC4" stroke-width="2.5" opacity="0.7" stroke-dasharray="6,3"/>
+          <path d="M40,150 Q120,170 200,140 Q280,110 360,150" fill="none" stroke="#FF6B35" stroke-width="2" opacity="0.5" stroke-dasharray="4,4"/>
+          <circle cx="20" cy="100" r="5" fill="#4ECDC4"/>
+          <circle cx="390" cy="90" r="5" fill="#4ECDC4" opacity="0.7"/>
+        </svg>
+        <div class="map-label">Interactive map coming soon</div>
+      </div>
+      <div class="segment-card">
+        <div><div class="seg-name">Riverside Sprint</div><div class="seg-meta">1.2km · PR: 4:02</div></div>
+        <div style="text-align:right"><div class="seg-rank">#3</div><div class="seg-total">of 847</div></div>
+      </div>
+      <div class="segment-card">
+        <div><div class="seg-name">Hill Climb — Oak Ave</div><div class="seg-meta">0.8km · PR: 3:45</div></div>
+        <div style="text-align:right"><div class="seg-rank">#11</div><div class="seg-total">of 412</div></div>
+      </div>
+      <div class="segment-card">
+        <div><div class="seg-name">Waterfront Loop</div><div class="seg-meta">3.4km · PR: 14:22</div></div>
+        <div style="text-align:right"><div class="seg-rank">#27</div><div class="seg-total">of 1203</div></div>
+      </div>
+    </div>
+
+    <!-- PROFILE TAB -->
+    <div class="tab-content" id="tab-profile">
+      <div class="profile-hero">
+        <div class="profile-glow"></div>
+        <div class="profile-avatar">A</div>
+        <div class="profile-name">Alex Rivera</div>
+        <div class="profile-sub">San Francisco, CA · Member since 2021</div>
+        <div class="profile-stats-row">
+          <div><div class="profile-stat-num">247</div><div class="profile-stat-label">Followers</div></div>
+          <div><div class="profile-stat-num">183</div><div class="profile-stat-label">Following</div></div>
+          <div><div class="profile-stat-num">89</div><div class="profile-stat-label">Activities</div></div>
+        </div>
+      </div>
+      <div class="panel-card">
+        <div class="panel-label" style="margin-bottom:16px">PERSONAL RECORDS</div>
+        <div class="pr-row"><div><div class="pr-label">5K</div><div class="pr-date">Feb 12</div></div><div class="pr-value">21:34</div></div>
+        <div class="pr-row"><div><div class="pr-label">10K</div><div class="pr-date">Jan 28</div></div><div class="pr-value">44:18</div></div>
+        <div class="pr-row" style="border-bottom:none"><div><div class="pr-label">Half Marathon</div><div class="pr-date">Nov 2025</div></div><div class="pr-value">1:38:52</div></div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="bottom-glow"></div>
+
+  <!-- Activity Detail Modal -->
+  <div class="modal-overlay" id="modal" style="display:none" onclick="closeModal(event)">
+    <div class="modal-box" id="modal-box" onclick="event.stopPropagation()"></div>
+  </div>
+
+<script>
+  const activities = [
+    {
+      id: 1, type: "Run", name: "Morning Tempo Run",
+      date: "Today, 6:42 AM", distance: 8.3, duration: "42:18",
+      pace: "5:06", elevation: 124, calories: 620, heartRate: 158,
+      kudos: 24, comments: 3,
+      map: "M10,80 Q50,20 90,80 Q130,140 170,80 Q210,20 250,80",
+      color: "#FF6B35",
+      splits: [5.02, 5.08, 5.01, 4.58, 5.10, 5.06, 5.03, 5.09],
+    },
+    {
+      id: 2, type: "Ride", name: "Evening Group Ride",
+      date: "Yesterday, 5:15 PM", distance: 42.1, duration: "1:38:44",
+      pace: "25.6 km/h", elevation: 480, calories: 1240, heartRate: 145,
+      kudos: 41, comments: 7,
+      map: "M10,60 Q60,90 110,40 Q160,10 210,60 Q240,80 270,50",
+      color: "#4ECDC4", splits: null,
+    },
+    {
+      id: 3, type: "Swim", name: "Pool Intervals",
+      date: "Mar 3, 7:00 AM", distance: 2.4, duration: "55:00",
+      pace: "2:18/100m", elevation: 0, calories: 480, heartRate: 142,
+      kudos: 12, comments: 1,
+      map: "M10,50 Q50,50 90,50 Q130,50 170,50 Q210,50 250,50",
+      color: "#A78BFA", splits: null,
+    },
+    {
+      id: 4, type: "Run", name: "Long Sunday Run",
+      date: "Mar 2, 8:00 AM", distance: 18.5, duration: "1:42:33",
+      pace: "5:33", elevation: 210, calories: 1380, heartRate: 152,
+      kudos: 67, comments: 12,
+      map: "M10,70 Q40,30 80,70 Q120,110 160,60 Q200,20 250,70",
+      color: "#FF6B35",
+      splits: [5.28, 5.31, 5.25, 5.40, 5.35, 5.30, 5.22, 5.38, 5.41],
+    },
+  ];
+
+  const weekData = [
+    { day: "M", km: 0, type: null },
+    { day: "T", km: 8.3, type: "Run" },
+    { day: "W", km: 42.1, type: "Ride" },
+    { day: "T", km: 0, type: null },
+    { day: "F", km: 2.4, type: "Swim" },
+    { day: "S", km: 18.5, type: "Run" },
+    { day: "S", km: 0, type: null },
+  ];
+
+  function typeIcon(type) {
+    if (type === "Run") return "🏃";
+    if (type === "Ride") return "🚴";
+    if (type === "Swim") return "🏊";
+    return "⚡";
+  }
+
+  function typeColor(type) {
+    if (type === "Run") return "#FF6B35";
+    if (type === "Ride") return "#4ECDC4";
+    if (type === "Swim") return "#A78BFA";
+    return "#fff";
+  }
+
+  const kudoState = {};
+
+  function buildActivityCard(a, delay) {
+    const kudoed = kudoState[a.id] || false;
+    const kudoCount = a.kudos + (kudoed ? 1 : 0);
+    const paceLabel = a.type === "Ride" ? "AVG SPD" : a.type === "Swim" ? "PACE" : "PACE /KM";
+    const col = typeColor(a.type);
+
+    return `
+      <div class="activity-card" style="animation: fadeUp 0.4s ease ${delay}s both"
+           onclick="openModal(${a.id})">
+        <div class="accent-line" style="background: linear-gradient(90deg, ${col}, transparent)"></div>
+        <div class="card-header">
+          <div>
+            <div class="card-type-row">
+              <span style="font-size:20px">${typeIcon(a.type)}</span>
+              <span class="card-type-label" style="color:${col}">${a.type}</span>
+            </div>
+            <div class="card-name">${a.name}</div>
+            <div class="card-date">${a.date}</div>
+          </div>
+          <svg width="80" height="40" viewBox="0 0 280 120" style="opacity:0.6">
+            <path d="${a.map}" fill="none" stroke="${col}" stroke-width="3" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div class="stat-label">KM</div>
+            <div class="stat-value">${a.distance}</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">TIME</div>
+            <div class="stat-value">${a.duration}</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">${paceLabel}</div>
+            <div class="stat-value">${a.pace}</div>
+          </div>
+        </div>
+        <div class="card-footer">
+          <div class="card-meta">
+            <span>↑ ${a.elevation}m</span>
+            <span>♥ ${a.heartRate} bpm</span>
+            <span>🔥 ${a.calories} kcal</span>
+          </div>
+          <div class="card-actions">
+            <button class="kudo-btn ${kudoed ? 'kudoed' : 'default'}" id="kudo-${a.id}"
+              onclick="handleKudo(event, ${a.id})">
+              👊 <span id="kudo-count-${a.id}">${kudoCount}</span>
+            </button>
+            <span class="comments-count">💬 ${a.comments}</span>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function handleKudo(e, id) {
+    e.stopPropagation();
+    if (kudoState[id]) return;
+    kudoState[id] = true;
+    const btn = document.getElementById('kudo-' + id);
+    const countEl = document.getElementById('kudo-count-' + id);
+    btn.classList.remove('default');
+    btn.classList.add('kudoed');
+    const a = activities.find(x => x.id === id);
+    countEl.textContent = a.kudos + 1;
+  }
+
+  function buildWeekChart() {
+    const maxKm = Math.max(...weekData.map(d => d.km));
+    const bars = weekData.map((d, i) => {
+      const h = maxKm > 0 ? (d.km / maxKm) * 70 : 0;
+      const isToday = i === 1;
+      const col = typeColor(d.type);
+      const barStyle = d.km > 0
+        ? `height:${h || 4}px; background: linear-gradient(180deg, ${col}, ${col}88); box-shadow: 0 4px 12px ${col}44;`
+        : `height:4px; background: rgba(255,255,255,0.08);`;
+      return `
+        <div class="bar-col">
+          <div class="bar" style="${barStyle}"></div>
+          <div class="bar-day ${isToday ? 'today' : ''}">${d.day}</div>
+        </div>`;
+    }).join('');
+
+    return `
+      <div class="week-header">
+        <div>
+          <div class="panel-label" style="margin-bottom:4px">THIS WEEK</div>
+          <div class="week-km">71.3 km</div>
+        </div>
+        <div style="text-align:right">
+          <div style="font-size:12px;color:rgba(255,255,255,0.4);margin-bottom:4px">vs last week</div>
+          <div class="week-change">+18%</div>
+        </div>
+      </div>
+      <div class="bars-row">${bars}</div>
+    `;
+  }
+
+  function buildStatsPanel() {
+    const stats = [
+      { label: "Total Distance", value: "1,284", unit: "km", icon: "📍", trend: "+12%" },
+      { label: "Total Time", value: "124h", unit: "32m", icon: "⏱", trend: "+8%" },
+      { label: "Elevation", value: "18,420", unit: "m", icon: "⛰", trend: "+22%" },
+      { label: "Activities", value: "89", unit: "runs", icon: "🏅", trend: "+5" },
+    ];
+    return stats.map(s => `
+      <div class="stat-card">
+        <div class="stat-icon">${s.icon}</div>
+        <div class="label">${s.label.toUpperCase()}</div>
+        <div class="value">${s.value} <span class="unit">${s.unit}</span></div>
+        <div class="stat-trend">${s.trend} this year</div>
+      </div>
+    `).join('');
+  }
+
+  function openModal(id) {
+    const a = activities.find(x => x.id === id);
+    const col = typeColor(a.type);
+    const mapY = (a.map.match(/M\d+,(\d+)/) || ['','50'])[1];
+
+    let splitsHTML = '';
+    if (a.splits) {
+      const avg = a.splits.reduce((s, v) => s + v, 0) / a.splits.length;
+      splitsHTML = `
+        <div style="margin-bottom:20px">
+          <div style="font-size:11px;color:rgba(255,255,255,0.4);letter-spacing:2px;font-family:monospace;margin-bottom:12px">KM SPLITS</div>
+          <div class="splits-row">
+            ${a.splits.map((split, i) => {
+              const diff = split - avg;
+              const bg = diff > 0.1 ? 'rgba(255,107,53,0.15)' : diff < -0.1 ? 'rgba(78,205,196,0.15)' : 'rgba(255,255,255,0.06)';
+              const bd = diff > 0.1 ? 'rgba(255,107,53,0.3)' : diff < -0.1 ? 'rgba(78,205,196,0.3)' : 'rgba(255,255,255,0.1)';
+              return `<div class="split-box" style="background:${bg};border:1px solid ${bd}">
+                <div class="split-km-label">KM ${i+1}</div>
+                <div class="split-value">${split.toFixed(2)}</div>
+              </div>`;
+            }).join('')}
+          </div>
+        </div>`;
+    }
+
+    const paceUnit = a.type === 'Ride' ? 'km/h' : '/km';
+
+    document.getElementById('modal-box').innerHTML = `
+      <div class="modal-header">
+        <div>
+          <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
+            <span style="font-size:24px">${typeIcon(a.type)}</span>
+            <span style="font-size:12px;font-weight:700;color:${col};letter-spacing:2px;font-family:monospace">${a.type.toUpperCase()}</span>
+          </div>
+          <div style="font-size:22px;font-weight:800;color:#fff">${a.name}</div>
+          <div style="font-size:12px;color:rgba(255,255,255,0.4);margin-top:4px">${a.date}</div>
+        </div>
+        <button class="modal-close" onclick="document.getElementById('modal').style.display='none'">×</button>
+      </div>
+
+      <div class="modal-map">
+        <div style="position:absolute;inset:0;background:radial-gradient(circle at 40% 50%, ${col}26, transparent 70%)"></div>
+        <svg width="90%" height="80" viewBox="0 0 280 80">
+          <path d="${a.map}" fill="none" stroke="${col}" stroke-width="3" stroke-linecap="round" opacity="0.9"/>
+          <circle cx="10" cy="${mapY}" r="5" fill="${col}"/>
+        </svg>
+      </div>
+
+      <div class="modal-stats-grid">
+        <div class="modal-stat-box">
+          <div class="modal-stat-label">DISTANCE</div>
+          <div class="modal-stat-value">${a.distance}<span class="modal-stat-unit">km</span></div>
+        </div>
+        <div class="modal-stat-box">
+          <div class="modal-stat-label">TIME</div>
+          <div class="modal-stat-value">${a.duration}</div>
+        </div>
+        <div class="modal-stat-box">
+          <div class="modal-stat-label">PACE</div>
+          <div class="modal-stat-value">${a.pace}<span class="modal-stat-unit">${paceUnit}</span></div>
+        </div>
+        <div class="modal-stat-box">
+          <div class="modal-stat-label">ELEVATION</div>
+          <div class="modal-stat-value">${a.elevation}<span class="modal-stat-unit">m</span></div>
+        </div>
+        <div class="modal-stat-box">
+          <div class="modal-stat-label">HR AVG</div>
+          <div class="modal-stat-value">${a.heartRate}<span class="modal-stat-unit">bpm</span></div>
+        </div>
+        <div class="modal-stat-box">
+          <div class="modal-stat-label">CALORIES</div>
+          <div class="modal-stat-value">${a.calories}<span class="modal-stat-unit">kcal</span></div>
+        </div>
+      </div>
+
+      ${splitsHTML}
+
+      <div class="modal-footer">
+        <div class="modal-kudos">
+          <div class="num">${a.kudos}</div>
+          <div class="lbl">👊 Kudos</div>
+        </div>
+        <div class="modal-kudos modal-comments">
+          <div class="num">${a.comments}</div>
+          <div class="lbl">💬 Comments</div>
+        </div>
+      </div>
+    `;
+    document.getElementById('modal').style.display = 'flex';
+  }
+
+  function closeModal(e) {
+    document.getElementById('modal').style.display = 'none';
+  }
+
+  // Render feed
+  document.getElementById('tab-feed').innerHTML =
+    `<div id="week-chart-feed" style="margin-bottom:14px"></div>` +
+    activities.map((a, i) => buildActivityCard(a, i * 0.08)).join('');
+
+  document.getElementById('week-chart-feed').innerHTML = buildWeekChart();
+  document.getElementById('week-chart').innerHTML = buildWeekChart();
+  document.getElementById('stats-panel').innerHTML = buildStatsPanel();
+
+  // Tab switching
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+    });
+  });
+
+  // Fade in
+  setTimeout(() => document.body.classList.add('loaded'), 100);
+</script>
+</body>
+</html>
